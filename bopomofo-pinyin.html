@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>注音拼音對照系統</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --surface-alt: #f0efe9;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.18);
+    --text-primary: #1a1a18;
+    --text-secondary: #5a5a56;
+    --text-muted: #9a9994;
+    --accent: #2563eb;
+    --accent-bg: #eff6ff;
+    --accent-border: #bfdbfe;
+    --accent-text: #1d4ed8;
+    --radius: 8px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #18181a;
+      --surface: #232325;
+      --surface-alt: #2c2c2e;
+      --border: rgba(255,255,255,0.08);
+      --border-strong: rgba(255,255,255,0.15);
+      --text-primary: #f0efe9;
+      --text-secondary: #a0a09a;
+      --text-muted: #66665f;
+      --accent: #60a5fa;
+      --accent-bg: #1e3a5f;
+      --accent-border: #2d5a9e;
+      --accent-text: #93c5fd;
+    }
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 0.5px solid var(--border-strong);
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  header .logo {
+    font-size: 24px;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+    color: var(--text-primary);
+  }
+  header .sub {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 2rem 1.25rem;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 1.5rem;
+    border-bottom: 0.5px solid var(--border);
+    padding-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .tab {
+    padding: 6px 16px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    font-size: 14px;
+    cursor: pointer;
+    background: var(--surface);
+    color: var(--text-secondary);
+    transition: all .15s;
+    font-family: inherit;
+  }
+  .tab:hover { background: var(--surface-alt); }
+  .tab.active {
+    background: var(--accent-bg);
+    border-color: var(--accent-border);
+    color: var(--accent-text);
+    font-weight: 500;
+  }
+  .search-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .search-row input {
+    flex: 1;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    font-size: 15px;
+    background: var(--surface);
+    color: var(--text-primary);
+    font-family: inherit;
+    transition: border-color .15s;
+  }
+  .search-row input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.12);
+  }
+  .section-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin: 1.25rem 0 0.6rem;
+  }
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .cell {
+    background: var(--surface);
+    border: 0.5px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 6px;
+    text-align: center;
+    cursor: pointer;
+    transition: all .15s;
+    user-select: none;
+  }
+  .cell:hover {
+    border-color: var(--accent-border);
+    background: var(--accent-bg);
+    transform: translateY(-1px);
+  }
+  .cell .bopo {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: block;
+    margin-bottom: 3px;
+    line-height: 1.2;
+  }
+  .cell .pinyin {
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  .detail-box {
+    background: var(--surface);
+    border: 0.5px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+  }
+  .detail-box h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+  }
+  .detail-pair {
+    display: flex;
+    gap: 2.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .detail-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 3px;
+    font-weight: 500;
+  }
+  .detail-val {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.1;
+  }
+  .divider {
+    border: none;
+    border-top: 0.5px solid var(--border);
+    margin: 1rem 0;
+  }
+  .tone-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 0.75rem;
+  }
+  @media (max-width: 480px) {
+    .tone-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  .tone-card {
+    background: var(--surface-alt);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius);
+    padding: 10px 8px;
+    text-align: center;
+  }
+  .tone-card .t-num {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .tone-card .t-syl {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+  .empty {
+    color: var(--text-muted);
+    font-size: 14px;
+    padding: 2rem 0;
+    text-align: center;
+  }
+  .hint {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-bottom: 1rem;
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  select {
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+  .sel-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 1rem; align-items: flex-end; }
+  .sel-row label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px; font-weight: 500; }
+  footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    padding: 2rem 1rem;
+    border-top: 0.5px solid var(--border);
+    margin-top: 2rem;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 11px;
+    background: var(--accent-bg);
+    color: var(--accent-text);
+    border: 0.5px solid var(--accent-border);
+    border-radius: 4px;
+    padding: 2px 7px;
+    margin-left: 6px;
+    vertical-align: middle;
+    font-weight: 500;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">注音 ↔ 拼音</div>
+    <div class="sub">台灣注音符號與漢語拼音對照系統</div>
+  </div>
+</header>
+
+<div class="container">
+  <nav class="tabs" role="tablist">
+    <button class="tab active" role="tab" onclick="setTab('search')">🔍 查詢對照</button>
+    <button class="tab" role="tab" onclick="setTab('initials')">聲母 <span class="badge">21</span></button>
+    <button class="tab" role="tab" onclick="setTab('finals')">韻母 <span class="badge">37</span></button>
+    <button class="tab" role="tab" onclick="setTab('tones')">四聲練習</button>
+  </nav>
+
+  <!-- 查詢 -->
+  <div id="tab-search" class="tab-panel active">
+    <div class="search-row">
+      <input type="text" id="q" placeholder="輸入注音（ㄅ）或拼音（b、zh）即時查詢…" oninput="doSearch()" autocomplete="off" />
+    </div>
+    <p class="hint">點選下方任一符號可查看詳細說明與四聲示範</p>
+    <div id="detail-area"></div>
+    <div class="section-label">聲母</div>
+    <div class="result-grid" id="grid-initials"></div>
+    <div class="section-label">韻母</div>
+    <div class="result-grid" id="grid-finals"></div>
+  </div>
+
+  <!-- 聲母 -->
+  <div id="tab-initials" class="tab-panel">
+    <div class="section-label">聲母（21個）</div>
+    <p class="hint" style="margin-bottom:1rem">點選任一聲母查看拼音對照與四聲示範</p>
+    <div class="result-grid" id="grid-initials2"></div>
+    <div id="detail-initials"></div>
+  </div>
+
+  <!-- 韻母 -->
+  <div id="tab-finals" class="tab-panel">
+    <div class="section-label">韻母（37個）</div>
+    <p class="hint" style="margin-bottom:1rem">點選任一韻母查看拼音對照與四聲示範</p>
+    <div class="result-grid" id="grid-finals2"></div>
+    <div id="detail-finals"></div>
+  </div>
+
+  <!-- 四聲 -->
+  <div id="tab-tones" class="tab-panel">
+    <div class="detail-box">
+      <h3>四聲練習</h3>
+      <p class="hint">選擇聲母＋韻母組合，查看四聲的拼音標示方式</p>
+      <div class="sel-row">
+        <div>
+          <label for="sel-init">聲母</label>
+          <select id="sel-init" onchange="renderTones()"></select>
+        </div>
+        <div>
+          <label for="sel-final">韻母</label>
+          <select id="sel-final" onchange="renderTones()"></select>
+        </div>
+      </div>
+      <hr class="divider">
+      <div class="detail-label" style="margin-bottom:8px">四個聲調（帶聲調符號的拼音）</div>
+      <div class="tone-grid" id="tone-result"></div>
+    </div>
+    <div class="detail-box" style="margin-top:0">
+      <h3 style="font-size:16px;margin-bottom:.75rem">聲調說明</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:14px">
+        <thead>
+          <tr style="border-bottom:0.5px solid var(--border)">
+            <th style="text-align:left;padding:6px 8px;color:var(--text-muted);font-weight:500">聲調</th>
+            <th style="text-align:left;padding:6px 8px;color:var(--text-muted);font-weight:500">注音符號</th>
+            <th style="text-align:left;padding:6px 8px;color:var(--text-muted);font-weight:500">調號</th>
+            <th style="text-align:left;padding:6px 8px;color:var(--text-muted);font-weight:500">聲調型</th>
+          </tr>
+        </thead>
+        <tbody id="tone-table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<footer>
+  注音符號（ㄅㄆㄇㄈ）為台灣官方使用的注音系統 · 漢語拼音（bpmf）為國際通用拼音方案
+</footer>
+
+<script>
+const INITIALS = [
+  {b:"ㄅ",p:"b"},{b:"ㄆ",p:"p"},{b:"ㄇ",p:"m"},{b:"ㄈ",p:"f"},
+  {b:"ㄉ",p:"d"},{b:"ㄊ",p:"t"},{b:"ㄋ",p:"n"},{b:"ㄌ",p:"l"},
+  {b:"ㄍ",p:"g"},{b:"ㄎ",p:"k"},{b:"ㄏ",p:"h"},
+  {b:"ㄐ",p:"j"},{b:"ㄑ",p:"q"},{b:"ㄒ",p:"x"},
+  {b:"ㄓ",p:"zh"},{b:"ㄔ",p:"ch"},{b:"ㄕ",p:"sh"},{b:"ㄖ",p:"r"},
+  {b:"ㄗ",p:"z"},{b:"ㄘ",p:"c"},{b:"ㄙ",p:"s"}
+];
+const FINALS = [
+  {b:"ㄧ",p:"i"},{b:"ㄨ",p:"u"},{b:"ㄩ",p:"ü"},
+  {b:"ㄚ",p:"a"},{b:"ㄛ",p:"o"},{b:"ㄜ",p:"e"},{b:"ㄝ",p:"ê"},
+  {b:"ㄞ",p:"ai"},{b:"ㄟ",p:"ei"},{b:"ㄠ",p:"ao"},{b:"ㄡ",p:"ou"},
+  {b:"ㄢ",p:"an"},{b:"ㄣ",p:"en"},{b:"ㄤ",p:"ang"},{b:"ㄥ",p:"eng"},{b:"ㄦ",p:"er"},
+  {b:"ㄧㄚ",p:"ia"},{b:"ㄧㄝ",p:"ie"},{b:"ㄧㄠ",p:"iao"},{b:"ㄧㄡ",p:"iu"},
+  {b:"ㄧㄢ",p:"ian"},{b:"ㄧㄣ",p:"in"},{b:"ㄧㄤ",p:"iang"},{b:"ㄧㄥ",p:"ing"},
+  {b:"ㄨㄚ",p:"ua"},{b:"ㄨㄛ",p:"uo"},{b:"ㄨㄞ",p:"uai"},{b:"ㄨㄟ",p:"ui"},
+  {b:"ㄨㄢ",p:"uan"},{b:"ㄨㄣ",p:"un"},{b:"ㄨㄤ",p:"uang"},{b:"ㄨㄥ",p:"ong"},
+  {b:"ㄩㄝ",p:"üe"},{b:"ㄩㄢ",p:"üan"},{b:"ㄩㄣ",p:"ün"},{b:"ㄩㄥ",p:"iong"},
+  {b:"ㄧ（單）",p:"yi"},{b:"ㄨ（單）",p:"wu"},{b:"ㄩ（單）",p:"yu"}
+];
+
+const TONES_INFO = [
+  {num:"第一聲",bopo:"（無符號或 ˉ）",mark:"ˉ",desc:"高平調，聲音平穩拉高"},
+  {num:"第二聲",bopo:"ˊ",mark:"ˊ",desc:"上升調，聲音由低升高"},
+  {num:"第三聲",bopo:"ˇ",mark:"ˇ",desc:"低降升，先降後升"},
+  {num:"第四聲",bopo:"ˋ",mark:"ˋ",desc:"高降調，聲音急速下降"}
+];
+
+const TONE_ACCENT = {
+  "a":["ā","á","ǎ","à"],
+  "e":["ē","é","ě","è"],
+  "i":["ī","í","ǐ","ì"],
+  "o":["ō","ó","ǒ","ò"],
+  "u":["ū","ú","ǔ","ù"],
+  "ü":["ǖ","ǘ","ǚ","ǜ"]
+};
+
+function toneOf(pinyin, t) {
+  const base = pinyin.replace(/[üÜ]/g,"ü");
+  const order = ["a","e","ou","i","u","ü"];
+  for (let v of order) {
+    if (base.includes(v)) {
+      const acc = TONE_ACCENT[v];
+      if (acc) return base.replace(v, acc[t]);
+    }
+  }
+  return base + (t+1);
+}
+
+function makeCell(item, onClick) {
+  const d = document.createElement("div");
+  d.className = "cell";
+  d.setAttribute("role","button");
+  d.setAttribute("tabindex","0");
+  d.innerHTML = `<span class="bopo">${item.b}</span><span class="pinyin">${item.p}</span>`;
+  d.onclick = () => onClick(item);
+  d.onkeydown = e => { if(e.key==="Enter"||e.key===" ") onClick(item); };
+  return d;
+}
+
+function buildDetail(item, targetId) {
+  const toneHtml = TONES_INFO.map((tn,i) =>
+    `<div class="tone-card"><div class="t-num">${tn.num} ${tn.mark}</div><div class="t-syl">${toneOf(item.p, i)}</div></div>`
+  ).join("");
+  return `<div class="detail-box">
+    <h3>${item.b} &nbsp;/&nbsp; ${item.p}</h3>
+    <div class="detail-pair">
+      <div><div class="detail-label">注音符號</div><div class="detail-val">${item.b}</div></div>
+      <div><div class="detail-label">漢語拼音</div><div class="detail-val">${item.p}</div></div>
+    </div>
+    <hr class="divider">
+    <div class="detail-label">四聲示範（以「${item.p}」為基礎音節）</div>
+    <div class="tone-grid">${toneHtml}</div>
+  </div>`;
+}
+
+function showDetail(item) {
+  document.getElementById("detail-area").innerHTML = buildDetail(item);
+  document.getElementById("detail-area").scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+function showDetailIn(item, targetId) {
+  document.getElementById(targetId).innerHTML = buildDetail(item);
+}
+
+function doSearch() {
+  const q = document.getElementById("q").value.trim();
+  const area = document.getElementById("detail-area");
+  if (!q) { area.innerHTML = ""; return; }
+  const all = [...INITIALS, ...FINALS];
+  const found = all.filter(x => x.b.includes(q) || x.p.toLowerCase().includes(q.toLowerCase()));
+  if (!found.length) {
+    area.innerHTML = `<p class="empty">找不到「${q}」相關對照，請嘗試其他關鍵字</p>`;
+    return;
+  }
+  showDetail(found[0]);
+}
+
+let currentTab = "search";
+function setTab(id) {
+  currentTab = id;
+  document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+  document.querySelectorAll(".tab").forEach((el,i) => {
+    el.classList.toggle("active", ["search","initials","finals","tones"][i] === id);
+  });
+  if (id === "tones") initToneSelects();
+}
+
+function initToneSelects() {
+  const si = document.getElementById("sel-init");
+  const sf = document.getElementById("sel-final");
+  if (si.options.length) { renderTones(); return; }
+  INITIALS.forEach(x => {
+    const o = document.createElement("option");
+    o.value = x.p; o.text = `${x.b}（${x.p}）`; si.appendChild(o);
+  });
+  FINALS.slice(0, 16).forEach(x => {
+    const o = document.createElement("option");
+    o.value = x.p; o.text = `${x.b}（${x.p}）`; sf.appendChild(o);
+  });
+  renderTones();
+
+  const tb = document.getElementById("tone-table");
+  tb.innerHTML = TONES_INFO.map((t,i) =>
+    `<tr style="border-bottom:0.5px solid var(--border)">
+      <td style="padding:7px 8px;font-weight:500">${t.num}</td>
+      <td style="padding:7px 8px;font-size:18px">${t.bopo}</td>
+      <td style="padding:7px 8px;color:var(--accent-text)">${["ā á ǎ à","ē é ě è","ī í ǐ ì"][i%3]||"ō ó ǒ ò"}</td>
+      <td style="padding:7px 8px;color:var(--text-secondary);font-size:13px">${t.desc}</td>
+    </tr>`
+  ).join("");
+}
+
+function renderTones() {
+  const init = document.getElementById("sel-init").value;
+  const fin = document.getElementById("sel-final").value;
+  const syl = init + fin;
+  document.getElementById("tone-result").innerHTML = TONES_INFO.map((tn,i) =>
+    `<div class="tone-card"><div class="t-num">${tn.num} ${tn.mark}</div><div class="t-syl">${toneOf(syl,i)}</div></div>`
+  ).join("");
+}
+
+function renderGrid(items, containerId, detailId) {
+  const g = document.getElementById(containerId);
+  g.innerHTML = "";
+  items.forEach(item => g.appendChild(makeCell(item, x => {
+    if (detailId) showDetailIn(x, detailId);
+    else showDetail(x);
+  })));
+}
+
+renderGrid(INITIALS, "grid-initials");
+renderGrid(FINALS, "grid-finals");
+renderGrid(INITIALS, "grid-initials2", "detail-initials");
+renderGrid(FINALS, "grid-finals2", "detail-finals");
+</script>
+</body>
+</html>
